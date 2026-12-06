@@ -8,5 +8,6 @@ export enum CacheKeys {
   TMDB_GET_ENGLISH_TV_SHOW_NAME = 'tmdb_get_english_tv_show_name',
   TMDB_GET_TV_EPISODE = 'tmdb_get_tv_episode',
   TMDB_GET_RECOMMENDATIONS = 'tmdb_get_recommendation',
+  TMDB_GET_POPULAR = 'tmdb_get_popular',
   MEDIA_MOUNTS = 'media_mounts',
 }

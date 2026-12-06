@@ -1,10 +1,27 @@
 import winston from 'winston';
 
+function safeStringify(value: unknown) {
+  const seen = new WeakSet<object>();
+
+  return JSON.stringify(value, (_key, item) => {
+    if (item instanceof Error) {
+      return { message: item.message, stack: item.stack };
+    }
+
+    if (typeof item === 'object' && item !== null) {
+      if (seen.has(item)) return '[circular]';
+      seen.add(item);
+    }
+
+    return item;
+  });
+}
+
 function formatLog(log: Record<string, any>) {
   const { timestamp, level, context, message, ...rest } = log;
   const baseLine = `${timestamp} [${level}] ${context} - ${message}`;
   return Object.keys(rest).length > 0
-    ? `${baseLine} - ${JSON.stringify(rest)}`
+    ? `${baseLine} - ${safeStringify(rest)}`
     : baseLine;
 }
 

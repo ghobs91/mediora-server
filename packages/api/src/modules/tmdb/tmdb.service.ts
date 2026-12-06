@@ -1,4 +1,5 @@
 import axios, { AxiosInstance } from 'axios';
+import https from 'https';
 import { Injectable, Inject } from '@nestjs/common';
 import { map, reduce } from 'p-iteration';
 import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
@@ -116,6 +117,14 @@ export class TMDBService {
     this.http = axios.create({
       baseURL: TMDB_BASE_URL,
       timeout: REQUEST_TIMEOUT_MS,
+      // Node's Happy Eyeballs aborts each address family after ~250ms, which is
+      // shorter than a first SYN retransmission here, so cold connects to TMDB
+      // kept timing out. IPv4 + OS-level retransmits + keep-alive fixes it.
+      httpsAgent: new https.Agent({
+        family: 4,
+        keepAlive: true,
+        autoSelectFamily: false,
+      }),
     });
   }
 
@@ -370,6 +379,10 @@ export class TMDBService {
     return this.mapMovie(first);
   }
 
+  @CacheMethod({
+    key: CacheKeys.TMDB_GET_POPULAR,
+    ttl: 6.048e8, // seven days
+  })
   public async getPopular() {
     this.logger.info('start get popular');
 

@@ -29,6 +29,19 @@
 
 ### Fixes
 
+- posters no longer disappear when TMDB cannot be reached. the image proxy
+  retries with an IPv4 keep-alive agent (Node's Happy Eyeballs aborted each
+  address family after ~250ms, so cold connects kept timing out), writes cache
+  files atomically, and serves a transparent placeholder instead of a 500 when
+  the image host is down. the web client no longer requests an extension-less
+  `/image-cache?i=w220_and_h330_face` when a library row has no `posterPath`.
+- cache `/movie/popular` + `/tv/popular` with the same 7 day / 90 day stale
+  shadow copy as the rest of the TMDB calls, so the search page keeps showing
+  Popular Movies and Popular TV Shows during a TMDB outage.
+- TMDB HTTP client uses an IPv4 keep-alive agent so a single dropped SYN no
+  longer turns into a `TMDBUnavailableError` + 30s open circuit.
+- winston: stringify log metadata defensively (circular request/error objects
+  used to crash the logger and hide the real exception).
 - organize: hardlink downloaded files into the library and fall back to
   copying when the download and library folders are on different filesystems.
   symbolic links are no longer used because their target was a container-only
