@@ -177,7 +177,8 @@ exit / restart loop on boot means `TS_AUTHKEY` was rejected.
 
 * Go to http://localhost:9117
 * Add indexer and follow the steps
-* Also set [FlareSolverr](https://github.com/Jackett/Jackett#configuring-flaresolverr) url to `http://flaresolverr:8191` in jackett configuration
+* Cloudflare-protected indexers are not supported: the stack does not bundle a challenge
+  solver, so such indexers will report `Challenge detected but FlareSolverr is not configured`
 
 ### Mediora Server configuration
 
@@ -244,7 +245,6 @@ Check the [CHANGELOG](https://github.com/ghobs91/mediora-server/blob/master/CHAN
 * Mediora Server background jobs http://localhost:4000/jobs
 * Jackett http://localhost:9117
 * Transmission http://localhost:9091
-* FlareSolverr http://localhost:8191
 
 ## Development
 
