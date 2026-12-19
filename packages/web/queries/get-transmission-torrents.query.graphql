@@ -17,6 +17,7 @@ query getTransmissionTorrents {
     leftUntilDone
     eta
     addedDate
+    activityDate
     doneDate
     isFinished
     peersConnected

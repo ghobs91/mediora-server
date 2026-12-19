@@ -12,6 +12,7 @@ import {
 function torrent(overrides: Partial<TransmissionTorrent>): TransmissionTorrent {
   return {
     __typename: 'TransmissionTorrent',
+    activityDate: 0,
     addedDate: 0,
     doneDate: 0,
     downloadDir: '/downloads/complete',
@@ -50,6 +51,48 @@ describe('torrentState', () => {
   it('reports errors before status', () => {
     expect(torrentState(torrent({ status: 4, error: 3 }))).toBe('error');
     expect(torrentState(torrent({ status: 4, error: 0 }))).toBe('downloading');
+  });
+
+  it('reports a stalled downloading torrent after 30 minutes idle', () => {
+    const now = Date.now();
+    const twoHoursAgo = (now - 2 * 60 * 60 * 1000) / 1000;
+
+    expect(
+      torrentState(
+        torrent({
+          status: 4,
+          rateDownload: 0,
+          leftUntilDone: 100,
+          activityDate: twoHoursAgo,
+          addedDate: twoHoursAgo - 3600,
+        })
+      )
+    ).toBe('stalled');
+
+    // Still moving bytes -> not stalled.
+    expect(
+      torrentState(
+        torrent({
+          status: 4,
+          rateDownload: 1024,
+          leftUntilDone: 100,
+          activityDate: twoHoursAgo,
+          addedDate: twoHoursAgo - 3600,
+        })
+      )
+    ).toBe('downloading');
+
+    // Recent activity -> not stalled yet.
+    expect(
+      torrentState(
+        torrent({
+          status: 4,
+          rateDownload: 0,
+          leftUntilDone: 100,
+          activityDate: (now - 5 * 60 * 1000) / 1000,
+        })
+      )
+    ).toBe('downloading');
   });
 });
 

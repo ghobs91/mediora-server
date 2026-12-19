@@ -5,6 +5,13 @@ mutation pauseTransmissionTorrents($hashes: [String!]!) {
   }
 }
 
+mutation reannounceTransmissionTorrents($hashes: [String!]!) {
+  result: reannounceTransmissionTorrents(hashes: $hashes) {
+    success
+    message
+  }
+}
+
 mutation resumeTransmissionTorrents($hashes: [String!]!) {
   result: resumeTransmissionTorrents(hashes: $hashes) {
     success

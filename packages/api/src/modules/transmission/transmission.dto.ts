@@ -13,7 +13,10 @@ export class TorrentStatus {
   @Field((_type) => Float) public uploadRatio!: number;
   @Field((_type) => BigInt) public uploadedEver!: number;
   @Field((_type) => BigInt) public totalSize!: number;
+  @Field((_type) => BigInt) public leftUntilDone!: number;
   @Field((_type) => Int) public status!: number;
+  @Field((_type) => Int) public addedDate!: number;
+  @Field((_type) => Int) public activityDate!: number;
 }
 
 // Raw Transmission torrent, used by the Downloads tab so it can act as a
@@ -37,6 +40,7 @@ export class TransmissionTorrent {
   @Field((_type) => BigInt) public leftUntilDone!: number;
   @Field((_type) => Int) public eta!: number;
   @Field((_type) => Int) public addedDate!: number;
+  @Field((_type) => Int) public activityDate!: number;
   @Field((_type) => Int) public doneDate!: number;
   @Field() public isFinished!: boolean;
   @Field((_type) => Int) public peersConnected!: number;

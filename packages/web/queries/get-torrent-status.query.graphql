@@ -9,6 +9,9 @@ query getTorrentStatus($torrents: [GetTorrentStatusInput!]!) {
     uploadRatio
     uploadedEver
     totalSize
+    leftUntilDone
     status
+    addedDate
+    activityDate
   }
 }

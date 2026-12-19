@@ -36,10 +36,12 @@ import { assessAudio, isH264Codec, probeAudio, probeVideoCodec } from 'src/utils
 const STUCK_TORRENT_MS = 30 * 60 * 1000;
 
 // A torrent that is still "downloading" in Transmission but has moved no data
-// for this long has no live peers (dead swarm). Left alone it sits one piece
-// short of 100% forever, so the media is never organized and can never be
-// played. Reset it for a fresh, better-seeded release instead.
+// for this long has no live peers (dead swarm). It gets re-announced first;
+// auto-picked releases are replaced after STALLED_REPLACE_MS, while manual
+// picks are left in place (flagged Stalled in the UI) with a Retry action.
 const STALLED_TORRENT_MS = 30 * 60 * 1000;
+const STALLED_REANNOUNCE_MS = 15 * 60 * 1000;
+const STALLED_REPLACE_MS = 6 * 60 * 60 * 1000;
 
 // Transmission's TR_STATUS_DOWNLOAD: actively trying to download. Stopped,
 // queued and checking torrents are deliberately ignored so a user-paused
@@ -303,6 +305,7 @@ export class RefreshTorrentProcessor extends WorkerHost {
         resourceId,
         resourceType,
         torrentHash: torrent.torrentHash,
+        torrent,
         transmissionTorrent,
       });
       return;
@@ -519,24 +522,34 @@ export class RefreshTorrentProcessor extends WorkerHost {
   }
 
   /**
-   * Detects a dead (stalled) download and pauses it for the user.
+   * Handles a dead (stalled) download without ever stopping it.
    *
    * A torrent is only considered stalled while Transmission still reports it
    * as actively downloading (status 4), it has bytes left, and it has moved no
-   * data for STALLED_TORRENT_MS. Removal is deliberately left to the user:
-   * deleting the torrent and re-searching silently replaced hand-picked
-   * releases with whatever the next search returned.
+   * data for STALLED_TORRENT_MS. While stalled it is re-announced (throttled
+   * to once per STALLED_REANNOUNCE_MS). Auto-picked releases that stay stalled
+   * for STALLED_REPLACE_MS are rejected and replaced through the blocklist +
+   * download queue. Hand-picked releases are never replaced: they remain
+   * downloading and surface as Stalled in the UI with a Retry action.
    */
   private async recoverStalledTorrent({
     resourceId,
     resourceType,
     torrentHash,
+    torrent,
     transmissionTorrent,
   }: {
     resourceId: number;
     resourceType: FileType;
     torrentHash: string;
+    torrent: {
+      id: number;
+      manual?: boolean;
+      stalledSince?: Date | null;
+      lastReannouncedAt?: Date | null;
+    };
     transmissionTorrent: {
+      name?: string;
       status: number;
       rateDownload: number;
       leftUntilDone: number;
@@ -544,25 +557,91 @@ export class RefreshTorrentProcessor extends WorkerHost {
       addedDate: number;
     };
   }) {
-    if (transmissionTorrent.status !== TRANSMISSION_STATUS_DOWNLOAD) return;
-    if (transmissionTorrent.rateDownload > 0) return;
-    if (transmissionTorrent.leftUntilDone <= 0) return;
-
     const lastActivitySec = Math.max(
       transmissionTorrent.activityDate ?? 0,
       transmissionTorrent.addedDate ?? 0
     );
     const idleMs = Date.now() - lastActivitySec * 1000;
-    if (idleMs <= STALLED_TORRENT_MS) return;
+    const isStalled =
+      transmissionTorrent.status === TRANSMISSION_STATUS_DOWNLOAD &&
+      transmissionTorrent.rateDownload === 0 &&
+      transmissionTorrent.leftUntilDone > 0 &&
+      idleMs > STALLED_TORRENT_MS;
 
-    this.logger.warn('torrent stalled with no progress, pausing it', {
-      resourceId,
-      resourceType,
-      idleMs,
-      torrentHash,
+    if (!isStalled) {
+      // Progress resumed: clear the stall window so a later stall starts fresh.
+      if (torrent.stalledSince || torrent.lastReannouncedAt) {
+        await this.torrentDAO.save({
+          id: torrent.id,
+          stalledSince: null,
+          lastReannouncedAt: null,
+        });
+      }
+      return;
+    }
+
+    const now = Date.now();
+    const stalledSince = torrent.stalledSince ?? new Date(now);
+    const isManual = torrent.manual === true;
+
+    if (
+      !isManual &&
+      now - new Date(stalledSince).getTime() >= STALLED_REPLACE_MS
+    ) {
+      this.logger.warn(
+        'torrent stalled past deadline, replacing auto-picked release',
+        {
+          resourceId,
+          resourceType,
+          idleMs,
+          torrentHash,
+        }
+      );
+      await this.rejectRelease({
+        resourceId,
+        resourceType,
+        torrentHash,
+        name: transmissionTorrent.name ?? torrentHash,
+      });
+      return;
+    }
+
+    let lastReannouncedAt = torrent.lastReannouncedAt ?? null;
+    const lastReannouncedMs = lastReannouncedAt
+      ? new Date(lastReannouncedAt).getTime()
+      : 0;
+
+    if (now - lastReannouncedMs >= STALLED_REANNOUNCE_MS) {
+      try {
+        await this.transmissionService.reannounceTorrentsByHash([
+          torrentHash,
+        ]);
+        lastReannouncedAt = new Date(now);
+        this.logger.warn(
+          'torrent stalled with no progress, re-announced it',
+          {
+            resourceId,
+            resourceType,
+            idleMs,
+            torrentHash,
+            manual: isManual,
+          }
+        );
+      } catch (error) {
+        this.logger.warn('failed to re-announce stalled torrent', {
+          resourceId,
+          resourceType,
+          torrentHash,
+          error: error instanceof Error ? error.message : error,
+        });
+      }
+    }
+
+    await this.torrentDAO.save({
+      id: torrent.id,
+      stalledSince,
+      lastReannouncedAt,
     });
-
-    await this.transmissionService.pauseTorrentsByHash([torrentHash]);
   }
 
   private async markMissing(resourceId: number, resourceType: FileType) {

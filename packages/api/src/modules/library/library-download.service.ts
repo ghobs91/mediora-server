@@ -127,7 +127,11 @@ export class LibraryDownloadService {
     const baseOpts = {
       torrent,
       torrentType: torrent.startsWith("magnet") ? "url" : "base64",
-      torrentAttributes: { resourceId: mediaId, resourceType: mediaType },
+      torrentAttributes: {
+        resourceId: mediaId,
+        resourceType: mediaType,
+        manual: true,
+      },
     } as const;
     if (mediaType === FileType.SEASON)
       await this.organizationService.replaceSeason(mediaId, manager!);

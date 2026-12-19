@@ -2,12 +2,43 @@ import { TransmissionTorrent } from './graphql';
 
 export type TorrentState =
   | 'error'
+  | 'stalled'
   | 'stopped'
   | 'checking'
   | 'queued'
   | 'downloading'
   | 'seeding'
   | 'unknown';
+
+// Matches STALLED_TORRENT_MS in the API's refresh-torrent processor: a torrent
+// still marked downloading (status 4) with no bytes moving for this long.
+export const STALLED_TORRENT_MS = 30 * 60 * 1000;
+
+export interface TorrentStallFields {
+  status: number;
+  error?: number | null;
+  rateDownload: number;
+  leftUntilDone: number | string | bigint;
+  activityDate?: number | null;
+  addedDate?: number | null;
+}
+
+export function isTorrentStalled(
+  torrent: TorrentStallFields,
+  now = Date.now()
+) {
+  if (torrent.error && torrent.error !== 0) return false;
+  if (torrent.status !== 4) return false;
+  if (torrent.rateDownload > 0) return false;
+  if (Number(torrent.leftUntilDone) <= 0) return false;
+
+  const lastActivitySec = Math.max(
+    Number(torrent.activityDate ?? 0),
+    Number(torrent.addedDate ?? 0)
+  );
+  if (lastActivitySec <= 0) return false;
+  return now - lastActivitySec * 1000 > STALLED_TORRENT_MS;
+}
 
 export type TorrentSortKey =
   | 'name'
@@ -65,7 +96,7 @@ export function torrentState(torrent: TransmissionTorrent): TorrentState {
     case 3:
       return 'queued';
     case 4:
-      return 'downloading';
+      return isTorrentStalled(torrent) ? 'stalled' : 'downloading';
     case 5:
     case 6:
       return 'seeding';
@@ -76,12 +107,13 @@ export function torrentState(torrent: TransmissionTorrent): TorrentState {
 
 const STATE_RANK: Record<TorrentState, number> = {
   error: 0,
-  downloading: 1,
-  checking: 2,
-  queued: 3,
-  seeding: 4,
-  stopped: 5,
-  unknown: 6,
+  stalled: 1,
+  downloading: 2,
+  checking: 3,
+  queued: 4,
+  seeding: 5,
+  stopped: 6,
+  unknown: 7,
 };
 
 function compareBy(

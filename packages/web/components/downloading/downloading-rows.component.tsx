@@ -1,6 +1,6 @@
 import React from 'react';
 import { add, reduce, map } from 'lodash';
-import { Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 
 import {
   DownloadingMedia,
@@ -12,6 +12,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { formatBytes } from '@/utils/format-bytes';
+import { isTorrentStalled } from '@/utils/torrents';
 
 interface DownloadingRow extends DownloadingMedia {
   torrentStatus: TorrentStatus[];
@@ -85,13 +86,14 @@ export function DownloadingRowsComponent({
         0
       );
 
+      const firstStatus = row.torrentStatus[0];
       const isStopped =
-        typeof row.torrentStatus[0]?.status === 'number' &&
-        row.torrentStatus[0]?.status === 0;
+        typeof firstStatus?.status === 'number' && firstStatus?.status === 0;
+      const isStalled = firstStatus ? isTorrentStalled(firstStatus) : false;
 
       return {
         ...row,
-        torrentStatus: { percent, downloadSpeed, isStopped },
+        torrentStatus: { percent, downloadSpeed, isStopped, isStalled },
       };
     });
 
@@ -106,6 +108,11 @@ export function DownloadingRowsComponent({
             {row.torrentStatus.isStopped ? (
               <Badge variant="outline" className="text-amber-500">
                 Download paused
+              </Badge>
+            ) : row.torrentStatus.isStalled ? (
+              <Badge variant="outline" className="text-amber-500">
+                <AlertTriangle className="mr-1 h-3 w-3" />
+                Stalled
               </Badge>
             ) : (
               <Badge variant="outline" className="text-blue-500">

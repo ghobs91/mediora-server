@@ -36,6 +36,7 @@ const TORRENT_LIST_FIELDS = [
   'leftUntilDone',
   'eta',
   'addedDate',
+  'activityDate',
   'doneDate',
   'isFinished',
   'peersConnected',
@@ -86,7 +87,9 @@ export class TransmissionService {
 
   public async getResourceTorrent(torrentAttributes: DeepPartial<Torrent>) {
     const torrent = await this.torrentDAO.findOne({
-      where: torrentAttributes as Torrent,
+      // Nullable Date columns are rejected by TypeORM's FindOptionsWhere type,
+      // although `where: attributes` is supported at runtime.
+      where: torrentAttributes as any,
     });
     if (!torrent) return null;
 
@@ -116,6 +119,10 @@ export class TransmissionService {
 
   public resumeTorrentsByHash(hashes: string[]) {
     return this.client.start(hashes);
+  }
+
+  public reannounceTorrentsByHash(hashes: string[]) {
+    return this.client.reannounce(hashes);
   }
 
   public removeTorrentsByHash(hashes: string[], deleteData: boolean) {
@@ -182,7 +189,7 @@ export class TransmissionService {
     // deleting the old row), so they can never collide on a later retry.
     if (resourceType !== undefined && resourceId !== undefined) {
       const stale = await torrentDAO.find({
-        where: { resourceType, resourceId } as Partial<Torrent>,
+        where: { resourceType, resourceId } as any,
       });
       if (stale.length > 0) {
         await torrentDAO.remove(stale);

@@ -3,6 +3,7 @@ import {
   Loader2,
   Pause,
   Play,
+  RotateCw,
   Trash2,
   CircleCheck,
   AlertTriangle,
@@ -16,6 +17,7 @@ import {
   GetTransmissionTorrentsDocument,
   useGetTransmissionTorrentsQuery,
   usePauseTransmissionTorrentsMutation,
+  useReannounceTransmissionTorrentsMutation,
   useResumeTransmissionTorrentsMutation,
   useRemoveTransmissionTorrentsMutation,
   usePauseAllTransmissionTorrentsMutation,
@@ -63,6 +65,14 @@ function StatusBadge({ torrent }: { torrent: TransmissionTorrent }) {
       <Badge variant="outline" className="text-red-500">
         <AlertTriangle className="mr-1 h-3 w-3" />
         Error
+      </Badge>
+    );
+  }
+  if (state === 'stalled') {
+    return (
+      <Badge variant="outline" className="text-amber-500">
+        <AlertTriangle className="mr-1 h-3 w-3" />
+        Stalled
       </Badge>
     );
   }
@@ -153,6 +163,7 @@ export function DownloadsComponent() {
   };
 
   const [pauseTorrents] = usePauseTransmissionTorrentsMutation(mutationOptions);
+  const [reannounceTorrents] = useReannounceTransmissionTorrentsMutation(mutationOptions);
   const [resumeTorrents] = useResumeTransmissionTorrentsMutation(mutationOptions);
   const [removeTorrents] = useRemoveTransmissionTorrentsMutation(mutationOptions);
   const [pauseAllTorrents] = usePauseAllTransmissionTorrentsMutation(mutationOptions);
@@ -310,6 +321,7 @@ export function DownloadsComponent() {
               const state = torrentState(torrent);
               const isSeeding = state === 'seeding';
               const isPaused = state === 'stopped';
+              const isStalled = state === 'stalled';
 
               return (
                 <tr key={torrent.hashString} className="group hover:bg-muted/30">
@@ -371,6 +383,20 @@ export function DownloadsComponent() {
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center justify-end gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                      {isStalled && (
+                        <Button
+                          variant="ghost"
+                          className="h-6 w-6"
+                          onClick={() =>
+                            reannounceTorrents({
+                              variables: { hashes: [torrent.hashString] },
+                            })
+                          }
+                          title="Retry (re-announce)"
+                        >
+                          <RotateCw className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         className="h-6 w-6"

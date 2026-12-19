@@ -60,6 +60,14 @@ export class TransmissionResolver {
   }
 
   @Mutation((_returns) => GraphQLCommonResponse)
+  public async reannounceTransmissionTorrents(
+    @Args('hashes', { type: () => [String] }) hashes: string[]
+  ) {
+    await this.transmissionService.reannounceTorrentsByHash(hashes);
+    return { success: true, message: 'DOWNLOADS_REANNOUNCED' };
+  }
+
+  @Mutation((_returns) => GraphQLCommonResponse)
   public async removeTransmissionTorrents(
     @Args('hashes', { type: () => [String] }) hashes: string[],
     @Args('deleteData', { type: () => Boolean }) deleteData: boolean

@@ -35,6 +35,19 @@ export class Torrent {
   @Column('boolean', { default: false })
   public completed: boolean = false;
 
+  // Hand-picked torrents (downloadOwnTorrent) are never auto-replaced when
+  // they stall; only auto-searched releases are.
+  @Column('boolean', { default: false })
+  public manual: boolean = false;
+
+  // First tick the torrent was observed stalled; reset once data moves again.
+  @Column('timestamptz', { nullable: true })
+  public stalledSince: Date | null = null;
+
+  // Last time we asked Transmission to re-announce a stalled torrent.
+  @Column('timestamptz', { nullable: true })
+  public lastReannouncedAt: Date | null = null;
+
   @CreateDateColumn()
   public createdAt!: Date;
 

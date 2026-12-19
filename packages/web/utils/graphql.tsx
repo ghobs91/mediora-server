@@ -662,7 +662,10 @@ export type TagInput = {
 
 export type TorrentStatus = {
   __typename?: 'TorrentStatus';
+  activityDate: Scalars['Int']['output'];
+  addedDate: Scalars['Int']['output'];
   id: Scalars['Int']['output'];
+  leftUntilDone: Scalars['BigInt']['output'];
   percentDone: Scalars['Float']['output'];
   rateDownload: Scalars['Int']['output'];
   rateUpload: Scalars['Int']['output'];
@@ -676,6 +679,7 @@ export type TorrentStatus = {
 
 export type TransmissionTorrent = {
   __typename?: 'TransmissionTorrent';
+  activityDate: Scalars['Int']['output'];
   addedDate: Scalars['Int']['output'];
   doneDate: Scalars['Int']['output'];
   downloadDir: Scalars['String']['output'];
@@ -888,6 +892,13 @@ export type PauseTransmissionTorrentsMutationVariables = Exact<{
 
 export type PauseTransmissionTorrentsMutation = { __typename?: 'Mutation', result: { __typename?: 'GraphQLCommonResponse', success: boolean, message?: string | null } };
 
+export type ReannounceTransmissionTorrentsMutationVariables = Exact<{
+  hashes: Array<Scalars['String']['input']>;
+}>;
+
+
+export type ReannounceTransmissionTorrentsMutation = { __typename?: 'Mutation', result: { __typename?: 'GraphQLCommonResponse', success: boolean, message?: string | null } };
+
 export type ResumeTransmissionTorrentsMutationVariables = Exact<{
   hashes: Array<Scalars['String']['input']>;
 }>;
@@ -1025,12 +1036,12 @@ export type GetTorrentStatusQueryVariables = Exact<{
 }>;
 
 
-export type GetTorrentStatusQuery = { __typename?: 'Query', torrents: Array<{ __typename?: 'TorrentStatus', id: number, resourceId: number, resourceType: FileType, percentDone: number, rateDownload: number, rateUpload: number, uploadRatio: number, uploadedEver: any, totalSize: any, status: number }> };
+export type GetTorrentStatusQuery = { __typename?: 'Query', torrents: Array<{ __typename?: 'TorrentStatus', id: number, resourceId: number, resourceType: FileType, percentDone: number, rateDownload: number, rateUpload: number, uploadRatio: number, uploadedEver: any, totalSize: any, leftUntilDone: any, status: number, addedDate: number, activityDate: number }> };
 
 export type GetTransmissionTorrentsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetTransmissionTorrentsQuery = { __typename?: 'Query', torrents: Array<{ __typename?: 'TransmissionTorrent', hashString: string, id: number, name: string, status: number, error: number, errorString?: string | null, percentDone: number, rateDownload: number, rateUpload: number, uploadRatio: number, downloadedEver: any, uploadedEver: any, totalSize: any, sizeWhenDone: any, leftUntilDone: any, eta: number, addedDate: number, doneDate: number, isFinished: boolean, peersConnected: number, peersSendingToUs: number, peersGettingFromUs: number, downloadDir: string }> };
+export type GetTransmissionTorrentsQuery = { __typename?: 'Query', torrents: Array<{ __typename?: 'TransmissionTorrent', hashString: string, id: number, name: string, status: number, error: number, errorString?: string | null, percentDone: number, rateDownload: number, rateUpload: number, uploadRatio: number, downloadedEver: any, uploadedEver: any, totalSize: any, sizeWhenDone: any, leftUntilDone: any, eta: number, addedDate: number, activityDate: number, doneDate: number, isFinished: boolean, peersConnected: number, peersSendingToUs: number, peersGettingFromUs: number, downloadDir: string }> };
 
 export type GetTvSeasonDetailsQueryVariables = Exact<{
   tvShowTMDBId: Scalars['Int']['input'];
@@ -1489,6 +1500,21 @@ export function usePauseTransmissionTorrentsMutation(baseOptions?: Apollo.Mutati
 export type PauseTransmissionTorrentsMutationHookResult = ReturnType<typeof usePauseTransmissionTorrentsMutation>;
 export type PauseTransmissionTorrentsMutationResult = Apollo.MutationResult<PauseTransmissionTorrentsMutation>;
 export type PauseTransmissionTorrentsMutationOptions = Apollo.BaseMutationOptions<PauseTransmissionTorrentsMutation, PauseTransmissionTorrentsMutationVariables>;
+export const ReannounceTransmissionTorrentsDocument = gql`
+    mutation reannounceTransmissionTorrents($hashes: [String!]!) {
+  result: reannounceTransmissionTorrents(hashes: $hashes) {
+    success
+    message
+  }
+}
+    `;
+export function useReannounceTransmissionTorrentsMutation(baseOptions?: Apollo.MutationHookOptions<ReannounceTransmissionTorrentsMutation, ReannounceTransmissionTorrentsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<ReannounceTransmissionTorrentsMutation, ReannounceTransmissionTorrentsMutationVariables>(ReannounceTransmissionTorrentsDocument, options);
+      }
+export type ReannounceTransmissionTorrentsMutationHookResult = ReturnType<typeof useReannounceTransmissionTorrentsMutation>;
+export type ReannounceTransmissionTorrentsMutationResult = Apollo.MutationResult<ReannounceTransmissionTorrentsMutation>;
+export type ReannounceTransmissionTorrentsMutationOptions = Apollo.BaseMutationOptions<ReannounceTransmissionTorrentsMutation, ReannounceTransmissionTorrentsMutationVariables>;
 export const ResumeTransmissionTorrentsDocument = gql`
     mutation resumeTransmissionTorrents($hashes: [String!]!) {
   result: resumeTransmissionTorrents(hashes: $hashes) {
@@ -2203,7 +2229,10 @@ export const GetTorrentStatusDocument = gql`
     uploadRatio
     uploadedEver
     totalSize
+    leftUntilDone
     status
+    addedDate
+    activityDate
   }
 }
     `;
@@ -2246,6 +2275,7 @@ export const GetTransmissionTorrentsDocument = gql`
     leftUntilDone
     eta
     addedDate
+    activityDate
     doneDate
     isFinished
     peersConnected
