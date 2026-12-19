@@ -33,6 +33,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { toBase64 } from '../../utils/to-base64';
+import { readClipboardText } from '../../utils/read-clipboard';
 
 import { Media, getDefaultSearchQuery } from './manual-search.helpers';
 import { JackettResultsTable } from './jackett-results-table';
@@ -112,29 +113,29 @@ export function ManualSearchComponent(props: ManualSearchProps) {
   };
 
   const handlePasteMagnetLink = async () => {
-    setUploadTorrentLoading(true);
-
-    const magnetLink = await navigator.clipboard.readText();
+    const magnetLink = await readClipboardText();
 
     if (typeof magnetLink !== 'string' || !magnetLink.startsWith('magnet:')) {
-      setUploadTorrentLoading(false);
       return toast.error('You dont have a magnet link in your clipboard to paste');
     }
 
-    if (props.media.id) {
-      await downloadOwnTorrent({
-        variables: {
-          mediaId: props.media.id,
-          mediaType:
-            props.media.__typename === 'EnrichedTVEpisode'
-              ? FileType.Episode
-              : FileType.Movie,
-          torrent: magnetLink,
-        },
-      });
+    setUploadTorrentLoading(true);
+    try {
+      if (props.media.id) {
+        await downloadOwnTorrent({
+          variables: {
+            mediaId: props.media.id,
+            mediaType:
+              props.media.__typename === 'EnrichedTVEpisode'
+                ? FileType.Episode
+                : FileType.Movie,
+            torrent: magnetLink,
+          },
+        });
+      }
+    } finally {
+      setUploadTorrentLoading(false);
     }
-
-    return setUploadTorrentLoading(false);
   };
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
@@ -206,7 +207,12 @@ export function ManualSearchComponent(props: ManualSearchProps) {
             )}
             Select own .torrent
           </Button>
-          <Button onClick={handlePasteMagnetLink} className="shrink-0">
+          <Button
+            onClick={handlePasteMagnetLink}
+            disabled={isUploadTorrentLoading}
+            className="shrink-0"
+          >
+            {isUploadTorrentLoading && <Loader2 className="animate-spin" />}
             Paste magnet link
           </Button>
         </div>
