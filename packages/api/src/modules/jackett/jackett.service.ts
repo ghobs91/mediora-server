@@ -39,8 +39,16 @@ import {
 import { env } from "src/env";
 import { mapConcurrent } from "src/utils/map-concurrent";
 
+const INDEXERS_CACHE_TTL_MS = 60_000;
+
 @Injectable()
 export class JackettService {
+  private indexersCache: {
+    key: string;
+    expiresAt: number;
+    indexers: JackettIndexer[];
+  } | null = null;
+
   public constructor(
     @Inject(WINSTON_MODULE_PROVIDER) private logger: Logger,
     private readonly paramsService: ParamsService,
@@ -56,6 +64,7 @@ export class JackettService {
     path: string,
     params: Record<string, any>,
     timeoutMs = JACKETT_RESPONSE_TIMEOUT.manual,
+    signal?: AbortSignal,
   ) {
     const jackettApiKey = await this.paramsService.get(
       ParameterKey.JACKETT_API_KEY,
@@ -65,6 +74,7 @@ export class JackettService {
       baseURL: env.JACKETT_BASE_URL,
       params: { apikey: jackettApiKey },
       timeout: timeoutMs,
+      signal,
     });
 
     return client.get<TData>(path, { params });
@@ -74,12 +84,33 @@ export class JackettService {
     path: string,
     params: Record<string, any>,
     timeoutMs = JACKETT_RESPONSE_TIMEOUT.manual,
+    signal?: AbortSignal,
   ) {
-    const { data: xml } = await this.request(path, params, timeoutMs);
+    const { data: xml } = await this.request(
+      path,
+      params,
+      timeoutMs,
+      signal,
+    );
     return xmlParser.xml2json(xml) as TData;
   }
 
-  public async getConfiguredIndexers() {
+  public async getConfiguredIndexers(
+    timeoutMs = JACKETT_RESPONSE_TIMEOUT.manual,
+  ) {
+    const jackettApiKey = await this.paramsService.get(
+      ParameterKey.JACKETT_API_KEY,
+    );
+    const cacheKey = `${env.JACKETT_BASE_URL}|${jackettApiKey}`;
+    const now = Date.now();
+    if (
+      this.indexersCache &&
+      this.indexersCache.key === cacheKey &&
+      this.indexersCache.expiresAt > now
+    ) {
+      return this.indexersCache.indexers;
+    }
+
     try {
       const { indexers } = await this.xmlRequest<{
         indexers: {
@@ -88,12 +119,18 @@ export class JackettService {
       }>(
         "/results/torznab",
         { t: "indexers", configured: true },
-        JACKETT_RESPONSE_TIMEOUT.manual,
+        timeoutMs,
       );
       if (!indexers?.indexer) return [];
-      return Array.isArray(indexers.indexer)
+      const configuredIndexers = Array.isArray(indexers.indexer)
         ? indexers.indexer
         : [indexers.indexer];
+      this.indexersCache = {
+        key: cacheKey,
+        expiresAt: Date.now() + INDEXERS_CACHE_TTL_MS,
+        indexers: configuredIndexers,
+      };
+      return configuredIndexers;
     } catch (error) {
       this.logger.warn("jackett unreachable, returning no indexers", {
         error: error instanceof Error ? error.message : error,
@@ -224,24 +261,65 @@ export class JackettService {
       type?: Entertainment;
     },
   ) {
-    const indexers = await this.getConfiguredIndexers();
+    const manual = Boolean(opts.withoutFilter);
+    const timeout = manual
+      ? JACKETT_RESPONSE_TIMEOUT.manual
+      : JACKETT_RESPONSE_TIMEOUT.automatic;
+    const startedAt = Date.now();
+    const deadline = startedAt + timeout;
+    const remainingMs = () => Math.max(1, deadline - Date.now());
+    const manualIndexerTimeoutMs = Math.ceil(timeout / 3);
+    const indexers = await this.getConfiguredIndexers(
+      manual
+        ? Math.max(1, Math.min(remainingMs(), manualIndexerTimeoutMs))
+        : JACKETT_RESPONSE_TIMEOUT.manual,
+    );
+    const concurrency = manual
+      ? Math.max(1, indexers.length)
+      : JACKETT_SEARCH_CONCURRENCY;
     const noResultsError = "NO_RESULTS";
+    let timedOutIndexers = 0;
 
     try {
-      const timeout = opts.withoutFilter
-        ? JACKETT_RESPONSE_TIMEOUT.manual
-        : JACKETT_RESPONSE_TIMEOUT.automatic;
       const allIndexers = await mapConcurrent<
         JackettIndexer,
         RankedResult[] | undefined
-      >(indexers, JACKETT_SEARCH_CONCURRENCY, (indexer) =>
-        Promise.race([
-          this.searchIndexer({ ...opts, queries, indexer, timeoutMs: timeout }),
-          new Promise<undefined>((resolve) =>
-            setTimeout(() => resolve(undefined), timeout),
-          ),
-        ]),
-      );
+      >(indexers, concurrency, async (indexer) => {
+        // Manual searches share one deadline across all indexers and stop
+        // waiting for slow indexers after a short soft budget, so a hanging
+        // indexer (e.g. a challenge page) cannot stall the dialog for the full
+        // timeout. Automatic searches get a per-indexer timeout and abort
+        // their remaining queries when it fires so a slow indexer cannot keep
+        // hammering Jackett.
+        const indexerTimeout = manual
+          ? Math.min(remainingMs(), manualIndexerTimeoutMs)
+          : timeout;
+        const controller = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeoutResult = new Promise<undefined>((resolve) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            resolve(undefined);
+          }, indexerTimeout);
+        });
+
+        try {
+          const result = await Promise.race([
+            this.searchIndexer({
+              ...opts,
+              queries,
+              indexer,
+              timeoutMs: indexerTimeout,
+              signal: controller.signal,
+            }),
+            timeoutResult,
+          ]);
+          if (result === undefined) timedOutIndexers += 1;
+          return result;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      });
 
       const flattenIndexers = allIndexers
         .filter((item): item is RankedResult[] => Boolean(item))
@@ -262,6 +340,15 @@ export class JackettService {
           : bestByQuality
             ? [bestByQuality]
             : [];
+      }
+
+      if (manual) {
+        this.logger.info("manual search completed", {
+          durationMs: Date.now() - startedAt,
+          indexerCount: indexers.length,
+          timedOutIndexers,
+          resultCount: results.length,
+        });
       }
 
       return results;
@@ -290,6 +377,7 @@ export class JackettService {
     withoutFilter = false,
     type,
     timeoutMs = JACKETT_RESPONSE_TIMEOUT.automatic,
+    signal,
   }: {
     queries: string[];
     indexer?: JackettIndexer;
@@ -299,6 +387,7 @@ export class JackettService {
     withoutFilter?: boolean;
     type?: Entertainment;
     timeoutMs?: number;
+    signal?: AbortSignal;
   }) {
     const qualityParams = await this.paramsService.getQualities(type);
     const preferredTags = await this.paramsService.getTags();
@@ -321,6 +410,8 @@ export class JackettService {
     );
 
     const rawResults = await mapSeries(uniq(queries), async (query) => {
+      if (signal?.aborted) return [];
+
       const normalizedQuery = sanitize(query);
       this.logger.info("search torrents with query", {
         indexer: indexer?.title || "all",
@@ -337,10 +428,12 @@ export class JackettService {
             _: Number(new Date()),
           },
           timeoutMs,
+          signal,
         );
 
         return data.Results;
       } catch (error) {
+        if (signal?.aborted) return [];
         this.logger.warn("indexer search failed, continuing", {
           indexer: indexer?.title || "all",
           error: error instanceof Error ? error.message : error,

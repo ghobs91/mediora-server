@@ -69,7 +69,7 @@ export function ManualSearchComponent(props: ManualSearchProps) {
   const qualities = qualityData?.qualities || [];
   const [quality, setQuality] = useState<string>('');
 
-  const [search, { data, loading }] = useSearchTorrentLazyQuery({
+  const [search, { data, loading, error }] = useSearchTorrentLazyQuery({
     variables: { query: searchQuery },
   });
 
@@ -222,10 +222,22 @@ export function ManualSearchComponent(props: ManualSearchProps) {
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-full" />
           </div>
+        ) : error ? (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/40 p-4 text-sm text-destructive"
+          >
+            Search failed: {error.message.replace('GraphQL error: ', '')}
+          </p>
+        ) : !data?.results?.length ? (
+          <p className="rounded-md border p-4 text-sm text-muted-foreground">
+            No releases found. Try a different query or quality, or check your
+            codec/audio filters in Settings.
+          </p>
         ) : (
           <JackettResultsTable
             media={props.media}
-            results={data?.results || []}
+            results={data.results}
             refetchQueries={props.refetchQueries}
           />
         )}
