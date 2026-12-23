@@ -25,6 +25,7 @@ export class LibraryDownloadService {
     movieId: number,
     jackettResult: JackettInput,
     @TransactionManager() manager: EntityManager | null,
+    manual = false,
   ) {
     this.logger.info("start download movie", { movieId });
     this.logger.info(jackettResult.title);
@@ -48,6 +49,7 @@ export class LibraryDownloadService {
           resourceId: movieId,
           quality: jackettResult.quality,
           tag: jackettResult.tag,
+          manual,
         },
       },
       manager,
@@ -63,6 +65,7 @@ export class LibraryDownloadService {
     seasonId: number,
     jackettResult: JackettInput,
     @TransactionManager() manager: EntityManager | null,
+    manual = false,
   ) {
     this.logger.info("start download tv season", { seasonId });
     this.logger.info(jackettResult.title);
@@ -76,6 +79,7 @@ export class LibraryDownloadService {
           resourceId: seasonId,
           quality: jackettResult.quality,
           tag: jackettResult.tag,
+          manual,
         },
       },
       manager,
@@ -91,6 +95,7 @@ export class LibraryDownloadService {
     episodeId: number,
     jackettResult: JackettInput,
     @TransactionManager() manager: EntityManager | null,
+    manual = false,
   ) {
     this.logger.info("start download tv episode", { episodeId });
     this.logger.info(jackettResult.title);
@@ -104,6 +109,7 @@ export class LibraryDownloadService {
           resourceId: episodeId,
           quality: jackettResult.quality,
           tag: jackettResult.tag,
+          manual,
         },
       },
       manager,

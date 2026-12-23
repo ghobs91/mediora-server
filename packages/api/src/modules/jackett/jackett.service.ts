@@ -257,11 +257,13 @@ export class JackettService {
       episodeCount?: number;
       isSeason?: boolean;
       withoutFilter?: boolean;
+      manual?: boolean;
       quality?: string;
       type?: Entertainment;
     },
   ) {
-    const manual = Boolean(opts.withoutFilter);
+    const manual = Boolean(opts.manual);
+    const unfiltered = Boolean(opts.withoutFilter || opts.manual);
     const timeout = manual
       ? JACKETT_RESPONSE_TIMEOUT.manual
       : JACKETT_RESPONSE_TIMEOUT.automatic;
@@ -328,14 +330,14 @@ export class JackettService {
       const sortedByBest = sortByBest(flattenIndexers);
 
       const best = pickBest(flattenIndexers);
-      let results = opts.withoutFilter ? sortedByBest : best ? [best] : [];
+      let results = unfiltered ? sortedByBest : best ? [best] : [];
 
       if (opts.quality) {
         const byQuality = sortedByBest.filter(
           (result) => result.quality.label === opts.quality,
         );
         const bestByQuality = pickMostSeeded(byQuality);
-        results = opts.withoutFilter
+        results = unfiltered
           ? byQuality
           : bestByQuality
             ? [bestByQuality]
@@ -375,6 +377,7 @@ export class JackettService {
     episodeCount = 1,
     isSeason = false,
     withoutFilter = false,
+    manual = false,
     type,
     timeoutMs = JACKETT_RESPONSE_TIMEOUT.automatic,
     signal,
@@ -385,6 +388,7 @@ export class JackettService {
     episodeCount?: number;
     isSeason?: boolean;
     withoutFilter?: boolean;
+    manual?: boolean;
     type?: Entertainment;
     timeoutMs?: number;
     signal?: AbortSignal;
@@ -454,29 +458,40 @@ export class JackettService {
         (result) =>
           !matchesBlockedKeyword(result.normalizedTitleParts, blockedKeywords),
       )
-      // Codec preference is a hard allowlist when enabled: keep only releases
-      // that positively identify as HEVC/x265. Jackett sometimes truncates the
-      // title and magnet name before the codec ("... DDP2 0"), so treating
-      // "not detected as H.264" as acceptable lets those through and forces
-      // the post-download guard to reject them again. This deliberately
-      // applies to manual searches too.
+      // Automatic searches treat codec/audio preferences as an allowlist:
+      // only releases that positively identify as HEVC/x265 (when enabled)
+      // are eligible. Manual searches bypass these so the UI can show all
+      // releases and let the user filter H.264 client-side.
+      // Manual searches deliberately expose the full Jackett result set. The
+      // UI offers an x264 toggle, so manual picks must not be hidden by the
+      // automatic codec/audio allowlists or previous auto-rejections.
       .filter(
         (result) =>
+          manual ||
           !ignoreH264Releases ||
           isH265Release(result.normalizedTitleParts),
       )
       .filter(
         (result) =>
+          manual ||
           !requireEnglishAudio ||
           (!isForeignAudioOnly(result.normalizedTitleParts) &&
             !rejectedAudioTitles.has(normalizeReleaseTitle(result.title))),
       )
       .filter(
         (result) =>
-          !result.infoHash || !rejectedInfoHashes.has(result.infoHash),
+          manual ||
+          !result.infoHash ||
+          !rejectedInfoHashes.has(result.infoHash),
       )
       .filter((result) =>
-        isDownloadable({ result, maxSize, episodeCount, isSeason, withoutFilter }),
+        isDownloadable({
+          result,
+          maxSize,
+          episodeCount,
+          isSeason,
+          withoutFilter: withoutFilter || manual,
+        }),
       );
 
     this.logger.info(`found ${results.length} downloadable results`);

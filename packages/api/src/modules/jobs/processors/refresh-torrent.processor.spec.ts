@@ -337,6 +337,44 @@ describe('RefreshTorrentProcessor.checkTorrent', () => {
 });
 
 describe('RefreshTorrentProcessor codec guard', () => {
+  it('does not reject an h264 torrent that was picked manually', async () => {
+    const torrent = {
+      ...MOVIE_TORRENT,
+      manual: true,
+      name: 'Film.2020.1080p.H.264-GRP',
+    };
+    const {
+      processor,
+      movieDAO,
+      transmissionService,
+      paramsService,
+    } = makeProcessor({
+      torrent,
+      transmission: stalledTransmission({
+        status: 6,
+        leftUntilDone: 0,
+        percentDone: 1,
+        name: 'Film.2020.1080p.H.264-GRP',
+        files: [{ name: 'Film.2020.1080p.H.264-GRP.mkv' }],
+      }),
+    });
+
+    paramsService.get.mockImplementation((key: string) =>
+      Promise.resolve(key === 'ignore_h264_releases' ? 'true' : 'false')
+    );
+
+    await processor.checkTorrent({
+      resourceId: MOVIE_TORRENT.resourceId,
+      resourceType: FileType.MOVIE,
+    });
+
+    expect(transmissionService.removeTorrentAndFiles).not.toHaveBeenCalled();
+    expect(movieDAO.save).toHaveBeenCalledWith({
+      id: MOVIE_TORRENT.resourceId,
+      state: DownloadableMediaState.DOWNLOADED,
+    });
+  });
+
   it('rejects an h264 torrent without immediately re-downloading it', async () => {
     const torrent = {
       ...MOVIE_TORRENT,

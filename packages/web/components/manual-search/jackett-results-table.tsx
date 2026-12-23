@@ -57,6 +57,7 @@ export function JackettResultsTable({
             <TableHead className="w-[80px]">Size</TableHead>
             <TableHead className="w-[100px]">Peers</TableHead>
             <TableHead className="w-[80px]">Quality</TableHead>
+            <TableHead className="w-[90px]">Codec</TableHead>
             <TableHead className="w-[35px]">
               <Download className="h-4 w-4" />
             </TableHead>
@@ -100,6 +101,24 @@ export function JackettResultsTable({
               </TableCell>
               <TableCell>
                 <Badge variant="outline">{row.quality}</Badge>
+              </TableCell>
+              <TableCell>
+                <Badge
+                  variant="outline"
+                  className={
+                    row.codec === 'x265'
+                      ? 'border-green-600 text-green-500'
+                      : row.codec === 'x264'
+                        ? 'border-amber-600 text-amber-500'
+                        : undefined
+                  }
+                >
+                  {row.codec === 'x265'
+                    ? 'x265'
+                    : row.codec === 'x264'
+                      ? 'x264'
+                      : 'unknown'}
+                </Badge>
               </TableCell>
               <TableCell>
                 <ManualDownloadMedia

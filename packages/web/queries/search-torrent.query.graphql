@@ -4,6 +4,7 @@ query searchTorrent($query: String!, $quality: String) {
     title
     quality
     qualityScore
+    codec
     seeders
     peers
     link

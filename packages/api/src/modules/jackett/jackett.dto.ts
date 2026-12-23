@@ -29,6 +29,7 @@ export class JackettFormattedResult {
   @Field() public title!: string;
   @Field() public quality!: string;
   @Field() public qualityScore!: number;
+  @Field() public codec!: string;
   @Field() public seeders!: number;
   @Field() public peers!: number;
   @Field() public link!: string;

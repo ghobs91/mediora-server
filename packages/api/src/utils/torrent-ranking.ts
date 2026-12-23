@@ -19,6 +19,7 @@ export interface RankedResult {
   tag: { label: string; score: number };
   publishDate: string;
   infoHash?: string;
+  codec?: 'x265' | 'x264' | 'unknown';
   codecScore?: number;
 }
 
@@ -100,6 +101,11 @@ export function formatSearchResult({
       getMagnetInfoHash(result.MagnetUri) ??
       getMagnetInfoHash(result.Link) ??
       undefined,
+    codec: isH265Release(normalizedTitleParts)
+      ? 'x265'
+      : isH264Release(normalizedTitleParts)
+        ? 'x264'
+        : 'unknown',
     codecScore: isH265Release(normalizedTitleParts)
       ? 2
       : isH264Release(normalizedTitleParts)

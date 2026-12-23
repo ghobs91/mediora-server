@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Checkbox } from '@/components/ui/checkbox';
 
 import { toBase64 } from '../../utils/to-base64';
 import { readClipboardText } from '../../utils/read-clipboard';
@@ -68,6 +69,7 @@ export function ManualSearchComponent(props: ManualSearchProps) {
   });
   const qualities = qualityData?.qualities || [];
   const [quality, setQuality] = useState<string>('');
+  const [hideH264, setHideH264] = useState(false);
 
   const [search, { data, loading, error }] = useSearchTorrentLazyQuery({
     variables: { query: searchQuery },
@@ -138,6 +140,11 @@ export function ManualSearchComponent(props: ManualSearchProps) {
     }
   };
 
+  const results = data?.results ?? [];
+  const visibleResults = hideH264
+    ? results.filter((result) => result.codec !== 'x264')
+    : results;
+
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     search({
@@ -195,6 +202,13 @@ export function ManualSearchComponent(props: ManualSearchProps) {
               </SelectContent>
             </Select>
           )}
+          <label className="flex shrink-0 items-center gap-2 text-sm">
+            <Checkbox
+              checked={hideH264}
+              onCheckedChange={(checked) => setHideH264(checked === true)}
+            />
+            Hide x264/H.264
+          </label>
           <Button
             onClick={() => $fileInput.current?.click()}
             disabled={isUploadTorrentLoading}
@@ -229,15 +243,20 @@ export function ManualSearchComponent(props: ManualSearchProps) {
           >
             Search failed: {error.message.replace('GraphQL error: ', '')}
           </p>
-        ) : !data?.results?.length ? (
+        ) : !results.length ? (
           <p className="rounded-md border p-4 text-sm text-muted-foreground">
             No releases found. Try a different query or quality, or check your
-            codec/audio filters in Settings.
+            blocked keywords in Settings.
+          </p>
+        ) : !visibleResults.length ? (
+          <p className="rounded-md border p-4 text-sm text-muted-foreground">
+            All {results.length} results are x264/H.264. Uncheck “Hide
+            x264/H.264” to show them.
           </p>
         ) : (
           <JackettResultsTable
             media={props.media}
-            results={data.results}
+            results={visibleResults}
             refetchQueries={props.refetchQueries}
           />
         )}

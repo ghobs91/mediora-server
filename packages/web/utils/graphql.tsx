@@ -117,6 +117,7 @@ export type GraphQlCommonResponse = {
 
 export type JackettFormattedResult = {
   __typename?: 'JackettFormattedResult';
+  codec: Scalars['String']['output'];
   downloadLink: Scalars['String']['output'];
   id: Scalars['String']['output'];
   link: Scalars['String']['output'];
@@ -1076,7 +1077,7 @@ export type SearchTorrentQueryVariables = Exact<{
 }>;
 
 
-export type SearchTorrentQuery = { __typename?: 'Query', results: Array<{ __typename?: 'JackettFormattedResult', id: string, title: string, quality: string, qualityScore: number, seeders: number, peers: number, link: string, downloadLink: string, tag: string, tagScore: number, normalizedTitle: string, normalizedTitleParts: Array<string>, size: any, publishDate: string }> };
+export type SearchTorrentQuery = { __typename?: 'Query', results: Array<{ __typename?: 'JackettFormattedResult', id: string, title: string, quality: string, qualityScore: number, codec: string, seeders: number, peers: number, link: string, downloadLink: string, tag: string, tagScore: number, normalizedTitle: string, normalizedTitleParts: Array<string>, size: any, publishDate: string }> };
 
 export type SearchQueryVariables = Exact<{
   query: Scalars['String']['input'];
@@ -2448,6 +2449,7 @@ export const SearchTorrentDocument = gql`
     title
     quality
     qualityScore
+    codec
     seeders
     peers
     link

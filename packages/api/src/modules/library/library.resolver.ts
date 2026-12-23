@@ -126,7 +126,12 @@ export class LibraryResolver {
     @Args('jackettResult', { type: () => JackettInput })
     jackettResult: JackettInput
   ) {
-    await this.libraryDownloadService.downloadMovie(movieId, jackettResult, null);
+    await this.libraryDownloadService.downloadMovie(
+      movieId,
+      jackettResult,
+      null,
+      true
+    );
     return { success: true, message: 'MOVIE_DOWNLOAD_STARTED' };
   }
 
@@ -149,7 +154,12 @@ export class LibraryResolver {
       .getOneOrFail();
 
     const [{ id: seasonId }] = seasons;
-    await this.libraryDownloadService.downloadTVSeason(seasonId, jackettResult, null);
+    await this.libraryDownloadService.downloadTVSeason(
+      seasonId,
+      jackettResult,
+      null,
+      true
+    );
 
     return { success: true, message: 'TV_EPISODE_DOWNLOAD_STARTED' };
   }
@@ -160,7 +170,12 @@ export class LibraryResolver {
     @Args('jackettResult', { type: () => JackettInput })
     jackettResult: JackettInput
   ) {
-    await this.libraryDownloadService.downloadTVEpisode(episodeId, jackettResult, null);
+    await this.libraryDownloadService.downloadTVEpisode(
+      episodeId,
+      jackettResult,
+      null,
+      true
+    );
     return { success: true, message: 'TV_EPISODE_DOWNLOAD_STARTED' };
   }
 

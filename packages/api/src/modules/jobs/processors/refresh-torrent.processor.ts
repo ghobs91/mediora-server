@@ -279,8 +279,10 @@ export class RefreshTorrentProcessor extends WorkerHost {
     }
 
     const isComplete = transmissionTorrent?.percentDone === 1;
+    const isManual = torrent.manual === true;
 
     const ignoreH264Releases =
+      !isManual &&
       (await this.paramsService.get(
         ParameterKey.IGNORE_H264_RELEASES
       )) === 'true';
@@ -312,6 +314,7 @@ export class RefreshTorrentProcessor extends WorkerHost {
     }
 
     const requireEnglishAudio =
+      !isManual &&
       (await this.paramsService.get(
         ParameterKey.REQUIRE_ENGLISH_AUDIO
       )) === 'true';
